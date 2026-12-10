@@ -18,7 +18,6 @@
 <body>
   <div class="loadbar"></div>
 
-  <!-- Layar PIN -->
   <section id="lock" class="lock hidden">
     <div class="lock-card glass">
       <img src="icon.svg" class="logo" alt="">
@@ -39,13 +38,11 @@
     </header>
 
     <main>
-      <!-- BERANDA -->
       <section id="view-home" class="view active">
         <div data-period-bar class="period"></div>
         <div id="homeBody"></div>
       </section>
 
-      <!-- GRAFIK -->
       <section id="view-charts" class="view">
         <div data-period-bar class="period"></div>
         <div class="card glass">
@@ -74,7 +71,6 @@
         </div>
       </section>
 
-      <!-- RIWAYAT -->
       <section id="view-history" class="view">
         <input id="hSearch" class="field" type="search" placeholder="Cari kategori, catatan, atau nominal">
         <div class="filters">
@@ -87,12 +83,15 @@
         <button id="hMore" class="btn ghost block hidden">Muat lebih banyak</button>
       </section>
 
-      <!-- PENGATURAN -->
       <section id="view-settings" class="view">
         <div class="card glass">
           <h3>Kategori</h3>
           <p class="muted">Untuk menambah atau mengubah kategori, edit tabel <b>Kategori</b> (kolom I–J) langsung di spreadsheet. Aplikasi akan ikut berubah setelah dimuat ulang.</p>
           <a id="sheetLink" class="btn ghost block" target="_blank" rel="noopener">Buka spreadsheet</a>
+        </div>
+        <div class="card glass">
+          <h3>Tabungan dan peringatan</h3>
+          <p class="muted">Batas pengeluaran bulanan dan kategori yang dikecualikan (misalnya House) diatur di sheet <b>Pengaturan</b>. Di sheet <b>Tabungan</b>, jenis <b>Saldo awal</b> dan <b>Penarikan</b> punya arti khusus, jadi jangan diganti namanya.</p>
         </div>
         <div class="card glass">
           <h3>Aplikasi</h3>
@@ -112,7 +111,6 @@
     </nav>
   </div>
 
-  <!-- Form tambah / edit -->
   <div id="sheet" class="sheet" aria-hidden="true">
     <div class="sheet-backdrop" id="sheetBackdrop"></div>
     <form id="txForm" class="sheet-panel" novalidate>
@@ -121,11 +119,12 @@
       <div class="seg" id="typeSeg">
         <button type="button" data-type="expense" class="active">Pengeluaran</button>
         <button type="button" data-type="income">Pemasukan</button>
+        <button type="button" data-type="saving">Tabungan</button>
       </div>
       <label class="amount-wrap"><span>Rp</span>
         <input id="amount" inputmode="numeric" autocomplete="off" placeholder="0">
       </label>
-      <div class="label">Kategori</div>
+      <div class="label" id="catLabel">Kategori</div>
       <div id="chips" class="chips"></div>
       <div id="catDesc" class="hint"></div>
       <div class="row2">
@@ -140,7 +139,6 @@
     </form>
   </div>
 
-  <!-- Konfirmasi -->
   <div id="confirm" class="modal">
     <div class="modal-card glass">
       <h3 id="cTitle"></h3>
