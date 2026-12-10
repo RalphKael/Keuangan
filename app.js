@@ -162,7 +162,7 @@ function mkChart(id, cfg) {
   if (charts[id]) charts[id].destroy();
   const el = document.getElementById(id);
   if (!el || !window.Chart) return;
-  if (!Chart._kk) { Chart.defaults.color = '#8c94a3'; Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"; Chart._kk = 1; }
+  if (!Chart._kk) { Chart.defaults.color = '#A7B0BA'; Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"; Chart._kk = 1; }
   charts[id] = new Chart(el, cfg);
 }
 const compact = v => v >= 1e6 ? (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : v >= 1e3 ? Math.round(v / 1e3) + ' rb' : v;
