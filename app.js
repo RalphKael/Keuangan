@@ -217,9 +217,9 @@ function renderCharts() {
   if (any) mkChart('trend', { type: 'line',
     data: { labels: S.labels, datasets: [
       { label: 'Pemasukan', data: S.inc, borderColor: '#5FD3A8', backgroundColor: 'rgba(95,211,168,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 },
-      { label: 'Pengeluaran', data: S.exp, borderColor: '#f0587f', backgroundColor: 'rgba(240,88,127,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 }] },
+      { label: 'Pengeluaran', data: S.exp, borderColor: '#F28B82', backgroundColor: 'rgba(242,139,130,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 }] },
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { callback: compact } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: 'rgba(247,244,238,.08)' }, ticks: { callback: compact } } },
       plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true } }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${rp(c.parsed.y)}` } } } } });
 }
 
