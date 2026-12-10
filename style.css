@@ -164,3 +164,26 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @keyframes sh{to{background-position:-200% 0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* === Tambahan: tabungan & peringatan === */
+#typeSeg{grid-template-columns:repeat(3,1fr)}
+#typeSeg button{padding:0 4px;font-size:14px}
+.dot.saving{background:#6f9bff}
+.amt.saving{color:#8fb0ff}
+.hero-row .wide{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+.save-card{margin-top:12px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(60,90,200,.20),rgba(15,122,98,.12)),var(--card)}
+.save-card small{color:var(--mut)}
+.save-amt{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:2px 0}
+.save-card span{font-size:12px;color:var(--mut)}
+.save-card .btn{min-height:44px;padding:0 14px;flex:none}
+.budget{margin-top:12px;padding:14px}
+.budget-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+.budget-top small{color:var(--mut)}
+.budget>span{display:block;margin-top:8px;font-size:12px;color:var(--mut)}
+.fill.budget-fill{background:linear-gradient(90deg,#0f7a62,#34d399)}
+.fill.budget-fill.warn{background:linear-gradient(90deg,#b7791f,#e0a93b)}
+.fill.budget-fill.bad{background:linear-gradient(90deg,#8a2447,#f0587f)}
+.budget-top b.warn{color:#e0a93b}
+.alert{margin-top:10px;padding:12px 14px;border-radius:16px;font-size:13.5px;border:1px solid}
+.alert.warn{background:rgba(224,169,59,.12);border-color:rgba(224,169,59,.4);color:#f3d58b}
+.alert.bad{background:rgba(240,88,127,.12);border-color:rgba(240,88,127,.4);color:#ffc0d0}
+.toast.warn{background:#2e2716;border-color:rgba(224,169,59,.5);color:#f6dc9c}
