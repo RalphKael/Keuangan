@@ -233,12 +233,12 @@ function renderHome() {
 
 /* ---------- Render: grafik ---------- */
 const charts = {};
-const PALETTE = ['#d6456f', '#2fbf8f', '#5b7cfa', '#e0a93b', '#9b6bd6', '#3bb5c9', '#e07a4a', '#8aa0b5'];
+const PALETTE = ['#F28B82', '#5FD3A8', '#7DC4E4', '#E8B85A', '#B79CE8', '#F2A0C4', '#F0A36B', '#A7B0BA'];
 function mkChart(id, cfg) {
   if (charts[id]) charts[id].destroy();
   const el = document.getElementById(id);
   if (!el || !window.Chart) return;
-  if (!Chart._kk) { Chart.defaults.color = '#8c94a3'; Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"; Chart._kk = 1; }
+  if (!Chart._kk) { Chart.defaults.color = '#A7B0BA'; Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"; Chart._kk = 1; }
   charts[id] = new Chart(el, cfg);
 }
 const compact = v => v >= 1e6 ? (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : v >= 1e3 ? Math.round(v / 1e3) + ' rb' : v;
@@ -291,10 +291,10 @@ function renderCharts() {
   $('#trendNote').textContent = S.note;
   if (any) mkChart('trend', { type: 'line',
     data: { labels: S.labels, datasets: [
-      { label: 'Pemasukan', data: S.inc, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 },
-      { label: 'Pengeluaran', data: S.exp, borderColor: '#f0587f', backgroundColor: 'rgba(240,88,127,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 }] },
+      { label: 'Pemasukan', data: S.inc, borderColor: '#5FD3A8', backgroundColor: 'rgba(95,211,168,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 },
+      { label: 'Pengeluaran', data: S.exp, borderColor: '#F28B82', backgroundColor: 'rgba(242,139,130,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 }] },
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { callback: compact } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: 'rgba(247,244,238,.08)' }, ticks: { callback: compact } } },
       plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true } }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${rp(c.parsed.y)}` } } } } });
 }
 
