@@ -157,7 +157,7 @@ function renderHome() {
 
 /* ---------- Render: grafik ---------- */
 const charts = {};
-const PALETTE = ['#d6456f', '#2fbf8f', '#5b7cfa', '#e0a93b', '#9b6bd6', '#3bb5c9', '#e07a4a', '#8aa0b5'];
+const PALETTE = ['#F28B82', '#5FD3A8', '#7DC4E4', '#E8B85A', '#B79CE8', '#F2A0C4', '#F0A36B', '#A7B0BA'];
 function mkChart(id, cfg) {
   if (charts[id]) charts[id].destroy();
   const el = document.getElementById(id);
