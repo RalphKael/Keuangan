@@ -216,7 +216,7 @@ function renderCharts() {
   $('#trendNote').textContent = S.note;
   if (any) mkChart('trend', { type: 'line',
     data: { labels: S.labels, datasets: [
-      { label: 'Pemasukan', data: S.inc, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 },
+      { label: 'Pemasukan', data: S.inc, borderColor: '#5FD3A8', backgroundColor: 'rgba(95,211,168,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 },
       { label: 'Pengeluaran', data: S.exp, borderColor: '#f0587f', backgroundColor: 'rgba(240,88,127,.12)', tension: .3, fill: true, pointRadius: S.labels.length <= 31 ? 2 : 0, borderWidth: 2 }] },
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { callback: compact } } },
