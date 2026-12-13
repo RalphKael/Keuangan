@@ -83,15 +83,27 @@
         <button id="hMore" class="btn ghost block hidden">Muat lebih banyak</button>
       </section>
 
-      <section id="view-settings" class="view">
+            <section id="view-settings" class="view">
+        <div class="card glass">
+          <h3>Batas pengeluaran</h3>
+          <p class="muted">Isi batas total per bulan. Batas harian dan mingguan terisi otomatis.</p>
+          <label class="amount-wrap sm"><span>Rp</span>
+            <input id="limitInput" inputmode="numeric" autocomplete="off" placeholder="0">
+          </label>
+          <div id="limitPreview" class="hint"></div>
+          <div class="label">Tidak ikut dihitung</div>
+          <div id="exChips" class="chips"></div>
+          <p class="muted" style="margin-top:10px">Kategori yang dipilih tidak dihitung di rata-rata harian dan peringatan, misalnya biaya kos.</p>
+          <button id="btnSaveLimit" class="btn primary block">Simpan pengaturan</button>
+        </div>
         <div class="card glass">
           <h3>Kategori</h3>
           <p class="muted">Untuk menambah atau mengubah kategori, edit tabel <b>Kategori</b> (kolom I–J) langsung di spreadsheet. Aplikasi akan ikut berubah setelah dimuat ulang.</p>
           <a id="sheetLink" class="btn ghost block" target="_blank" rel="noopener">Buka spreadsheet</a>
         </div>
         <div class="card glass">
-          <h3>Tabungan dan peringatan</h3>
-          <p class="muted">Batas pengeluaran bulanan dan kategori yang dikecualikan (misalnya House) diatur di sheet <b>Pengaturan</b>. Di sheet <b>Tabungan</b>, jenis <b>Saldo awal</b> dan <b>Penarikan</b> punya arti khusus, jadi jangan diganti namanya.</p>
+          <h3>Tabungan</h3>
+          <p class="muted">Di sheet <b>Tabungan</b>, jenis <b>Saldo awal</b> dan <b>Penarikan</b> punya arti khusus, jadi jangan diganti namanya.</p>
         </div>
         <div class="card glass">
           <h3>Aplikasi</h3>
