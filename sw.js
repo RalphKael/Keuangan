@@ -1,4 +1,4 @@
-const CACHE = 'keuangan-v2';
+const CACHE = 'keuangan-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {
