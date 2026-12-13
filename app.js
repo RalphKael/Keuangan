@@ -25,10 +25,16 @@ const TYPES = ['expense', 'income', 'saving'];
 const TYPE_LABEL = { expense: 'pengeluaran', income: 'pemasukan', saving: 'tabungan' };
 
 /* ---------- State ---------- */
-const DEFAULT_SETTINGS = { monthlyLimit: 0, dailyMultiplier: 2, excluded: ['House'], warnPct: 80, minDaily: 50000 };
+const DEFAULT_SETTINGS = { monthlyLimit: 0, excluded: ['House'] };
+const WARN_PCT = 80;
+const normSettings = s => ({
+  monthlyLimit: Number(s && s.monthlyLimit) > 0 ? Number(s.monthlyLimit) : 0,
+  excluded: Array.isArray(s && s.excluded) ? s.excluded.slice() : DEFAULT_SETTINGS.excluded.slice()
+});
 const state = {
   pin: localStorage.getItem('kk_pin') || '',
-  tx: [], cats: { income: [], expense: [], saving: [] }, settings: { ...DEFAULT_SETTINGS }, ready: false,
+  tx: [], cats: { income: [], expense: [], saving: [] }, settings: normSettings(DEFAULT_SETTINGS), ready: false,
+  exDraft: new Set(),
   period: 'month', custom: { from: '', to: '' },
   trend: 'day', view: 'home',
   hist: { q: '', cat: '', from: '', to: '', limit: 50 }
@@ -40,7 +46,7 @@ const loadCache = () => {
     if (c && c.tx) {
       state.tx = c.tx;
       state.cats = Object.assign({ income: [], expense: [], saving: [] }, c.cats);
-      state.settings = Object.assign({}, DEFAULT_SETTINGS, c.settings || {});
+      state.settings = normSettings(c.settings);
       return true;
     }
   } catch (e) {}
@@ -101,7 +107,6 @@ function prevRange(r) {
 }
 const inRange = (t, r) => t.date >= r.from && t.date <= r.to;
 
-// saved = setoran bersih (setoran - penarikan); "Saldo awal" tidak ikut dihitung
 function totals(list) {
   let income = 0, expense = 0, saved = 0;
   for (const t of list) {
@@ -137,39 +142,57 @@ function insights() {
   return { r, p, cur, T: totals(cur), P: totals(prev), days, entries, top: entries[0] };
 }
 
-/* ---------- Peringatan pengeluaran tinggi ---------- */
+/* ---------- Kontrol pengeluaran (batas harian & mingguan) ---------- */
 const isExcluded = cat => state.settings.excluded.some(x => x.toLowerCase() === String(cat).toLowerCase());
-function warnState() {
-  const S = state.settings, today = ymd(new Date());
-  const warnable = state.tx.filter(t => t.type === 'expense' && !isExcluded(t.category));
-  const sum = l => l.reduce((a, t) => a + t.amount, 0);
-  const monthSpend = sum(warnable.filter(t => t.date.slice(0, 7) === today.slice(0, 7)));
-  const todaySpend = sum(warnable.filter(t => t.date === today));
-  const W = { limit: S.monthlyLimit, monthSpend, todaySpend, pct: S.monthlyLimit > 0 ? monthSpend / S.monthlyLimit * 100 : 0, avg: 0, alerts: [] };
-  const names = S.excluded.length ? 'di luar ' + S.excluded.join(', ') : '';
-  if (W.limit > 0 && W.pct >= 100) W.alerts.push({ lvl: 'bad', text: `Pengeluaran bulan ini ${names} sudah melewati batas: ${rp(monthSpend)} dari ${rp(W.limit)}.` });
-  else if (W.limit > 0 && W.pct >= S.warnPct) W.alerts.push({ lvl: 'warn', text: `Pengeluaran bulan ini ${names} sudah ${Math.round(W.pct)}% dari batas (${rp(monthSpend)} dari ${rp(W.limit)}).` });
-  const t0 = sod(new Date()), from = ymd(addDays(t0, -30)), yest = ymd(addDays(t0, -1));
-  const past = warnable.filter(t => t.date >= from && t.date <= yest);
-  if (past.length) {
-    const first = past.reduce((m, t) => t.date < m ? t.date : m, past[0].date);
-    const days = Math.min(30, Math.max(7, Math.round((parseD(yest) - parseD(first)) / 864e5) + 1));
-    W.avg = sum(past) / days;
+const spendOf = list => list.filter(t => t.type === 'expense' && !isExcluded(t.category)).reduce((a, t) => a + t.amount, 0);
+const exNames = () => state.settings.excluded.length ? 'di luar ' + state.settings.excluded.join(', ') : 'semua kategori';
+
+function controlState() {
+  const M = state.settings.monthlyLimit || 0, L = { M, day: M / 30, week: M / 4 };
+  const t0 = sod(new Date()), today = ymd(t0);
+  const wkStart = ymd(addDays(t0, -((t0.getDay() + 6) % 7))), wkEnd = ymd(addDays(parseD(wkStart), 6));
+  const todaySpend = spendOf(state.tx.filter(t => t.date === today));
+  const weekSpend = spendOf(state.tx.filter(t => t.date >= wkStart && t.date <= wkEnd));
+  const monthSpend = spendOf(state.tx.filter(t => t.date.slice(0, 7) === today.slice(0, 7)));
+  const C = { active: M > 0, L, todaySpend, weekSpend, monthSpend, dayPct: 0, weekPct: 0, weekLevel: 'ok', dailyOver: false, alert: null };
+  if (!C.active) return C;
+  C.dayPct = todaySpend / L.day * 100;
+  C.weekPct = weekSpend / L.week * 100;
+  C.weekLevel = C.weekPct > 100 ? 'bad' : C.weekPct >= WARN_PCT ? 'warn' : 'ok';
+  C.dailyOver = todaySpend > L.day;
+  // aturan: harian lewat -> cek mingguan -> peringatan hanya jika mingguan >= 80%
+  if (C.dailyOver && C.weekLevel !== 'ok') {
+    const tail = C.weekLevel === 'bad'
+      ? `Minggu ini sudah melewati batas: ${rp(weekSpend)} dari ${rp(L.week)}`
+      : `Minggu ini sudah ${Math.round(C.weekPct)}% dari batas mingguan: ${rp(weekSpend)} dari ${rp(L.week)}`;
+    C.alert = {
+      lvl: C.weekLevel,
+      title: C.weekLevel === 'bad' ? 'Melewati batas mingguan' : 'Mendekati batas mingguan',
+      text: `Pengeluaran hari ini ${rp(todaySpend)} melewati batas harian ${rp(L.day)}. ${tail} (${exNames()}).`
+    };
   }
-  if (W.avg > 0 && todaySpend >= S.minDaily && todaySpend > S.dailyMultiplier * W.avg)
-    W.alerts.push({ lvl: 'warn', text: `Pengeluaran hari ini ${rp(todaySpend)} sekitar ${(todaySpend / W.avg).toFixed(1).replace('.', ',')}x rata-rata harianmu (${rp(W.avg)}).` });
-  return W;
+  return C;
 }
-function alertsHtml(W) {
-  let h = '';
-  if (W.limit > 0) {
-    const cls = W.pct >= 100 ? 'bad' : W.pct >= state.settings.warnPct ? 'warn' : '';
-    const names = state.settings.excluded.length ? 'di luar ' + state.settings.excluded.join(', ') : '';
-    h += `<div class="budget glass"><div class="budget-top"><small>Pengeluaran bulan ini ${esc(names)}</small><b class="${cls}">${Math.round(W.pct)}%</b></div>
-      <div class="track"><i class="fill budget-fill ${cls}" style="width:${Math.min(100, W.pct)}%"></i></div>
-      <span>${rp(W.monthSpend)} dari batas ${rp(W.limit)}</span></div>`;
-  }
-  return h + W.alerts.map(a => `<div class="alert ${a.lvl}">${esc(a.text)}</div>`).join('');
+function controlHtml(C) {
+  if (!C.active) return `<div class="budget glass"><div class="budget-top"><small>Batas pengeluaran belum diatur</small></div><span class="budget-note">Isi batas bulanan, lalu batas harian dan mingguan terisi otomatis.</span><button class="btn ghost block" data-go="settings">Atur batas</button></div>`;
+  const dCls = C.dailyOver ? 'warn' : '';
+  const wCls = C.weekLevel === 'ok' ? '' : C.weekLevel;
+  return `<div class="budget glass">
+    <div class="budget-top"><small>Kontrol pengeluaran, ${esc(exNames())}</small></div>
+    <div class="budget-row"><span>Hari ini</span><b class="${dCls}">${Math.round(C.dayPct)}%</b></div>
+    <div class="track"><i class="fill budget-fill ${dCls}" style="width:${Math.min(100, C.dayPct)}%"></i></div>
+    <span class="budget-note">${rp(C.todaySpend)} dari batas harian ${rp(C.L.day)}</span>
+    <div class="budget-row"><span>Minggu ini</span><b class="${wCls}">${Math.round(C.weekPct)}%</b></div>
+    <div class="track"><i class="fill budget-fill ${wCls}" style="width:${Math.min(100, C.weekPct)}%"></i></div>
+    <span class="budget-note">${rp(C.weekSpend)} dari batas mingguan ${rp(C.L.week)}</span>
+    <span class="budget-note">Bulan ini: ${rp(C.monthSpend)} dari batas ${rp(C.L.M)}</span>
+  </div>`;
+}
+function alertBanner(C) {
+  if (!C.active) return '';
+  if (C.alert) return `<div class="alert ${C.alert.lvl}">${esc(C.alert.text)}</div>`;
+  if (C.dailyOver) return `<div class="alert info">Hari ini di atas batas harian, tetapi minggu ini masih aman (${Math.round(C.weekPct)}% dari batas mingguan).</div>`;
+  return '';
 }
 
 /* ---------- Render: periode ---------- */
@@ -193,7 +216,18 @@ function chg(c, p, goodWhenUp) {
   const d = (c - p) / p * 100, up = d > 0.5, down = d < -0.5;
   return { v: up ? `▲ ${Math.round(d)}%` : down ? `▼ ${Math.abs(Math.round(d))}%` : 'Sama', cls: !up && !down ? '' : (up === goodWhenUp ? 'good' : 'bad'), s: '' };
 }
-const icard = (t, v, s, cls = '') => `<div class="icard glass"><small>${t}</small><b class="${cls}">${v}</b><span>${s}</span></div>`;
+const icard = (t, v, s, cls = '', scls = '') => `<div class="icard glass"><small>${t}</small><b class="${cls}">${v}</b><span class="${scls}">${s}</span></div>`;
+
+function avgCard(I, C) {
+  const avg = spendOf(I.cur) / I.days;
+  let cap = `${exNames()}, ${I.days} hari`, cls = '';
+  if (C.active) {
+    if (C.weekLevel === 'bad') { cap = `Minggu ini melewati batas mingguan (${Math.round(C.weekPct)}%)`; cls = 'bad'; }
+    else if (C.weekLevel === 'warn') { cap = `Minggu ini ${Math.round(C.weekPct)}% dari batas mingguan`; cls = 'warn'; }
+    else cap = `${exNames()} · batas harian ${rp(C.L.day)}`;
+  }
+  return icard('Rata-rata harian', rp(avg), cap, cls, cls);
+}
 
 function savingCard(SV) {
   if (!state.tx.some(t => t.type === 'saving'))
@@ -204,7 +238,7 @@ function savingCard(SV) {
 function renderHome() {
   const body = $('#homeBody');
   if (!state.ready) { body.innerHTML = '<div class="skel" style="height:150px"></div><div class="skel" style="height:110px"></div><div class="skel" style="height:200px"></div>'; return; }
-  const I = insights(), { T, P } = I, W = warnState(), SV = savingsInfo(I.r);
+  const I = insights(), { T, P } = I, C = controlState(), SV = savingsInfo(I.r);
   const prevL = `${fmtShort(I.p.from)} – ${fmtShort(I.p.to)}`;
   const ce = chg(T.expense, P.expense, false), ci = chg(T.income, P.income, true);
   const recent = state.tx.slice().sort(cmpTx).slice(0, 5);
@@ -218,12 +252,13 @@ function renderHome() {
         <div class="wide"><small><span class="dot saving"></span>${T.saved < 0 ? 'Ditarik dari tabungan' : 'Disisihkan ke tabungan'}</small><b class="amt saving">${rp(Math.abs(T.saved))}</b></div>
       </div>
     </div>
-    ${alertsHtml(W)}
+    ${controlHtml(C)}
+    ${alertBanner(C)}
     ${savingCard(SV)}
     <h2 class="sec">Insight</h2>
     <div class="grid2">
       ${icard('Kategori terbesar', I.top ? esc(I.top[0]) : '—', I.top ? `${rp(I.top[1])} · ${Math.round(I.top[1] / T.expense * 100)}% pengeluaran` : 'Belum ada pengeluaran')}
-      ${icard('Rata-rata harian', rp(T.expense / I.days), `pengeluaran selama ${I.days} hari`)}
+      ${avgCard(I, C)}
       ${icard('Pengeluaran vs lalu', ce.v, ce.s || `Sebelumnya ${rp(P.expense)} (${prevL})`, ce.cls)}
       ${icard('Pemasukan vs lalu', ci.v, ci.s || `Sebelumnya ${rp(P.income)} (${prevL})`, ci.cls)}
     </div>
@@ -319,6 +354,43 @@ function renderHistoryList() {
   $('#hMore').classList.toggle('hidden', list.length <= state.hist.limit);
 }
 
+/* ---------- Pengaturan batas (di tab Atur) ---------- */
+function updateLimitPreview() {
+  const M = Number($('#limitInput').value.replace(/\D/g, '')) || 0;
+  $('#limitPreview').textContent = M > 0
+    ? `Batas harian ${rp(Math.round(M / 30))} · batas mingguan ${rp(Math.round(M / 4))}`
+    : 'Isi batas bulanan untuk mengaktifkan peringatan';
+}
+function renderExChips() {
+  const names = [...new Set([...state.cats.expense.map(c => c.name), ...state.settings.excluded])];
+  $('#exChips').innerHTML = names.length
+    ? names.map(n => `<button type="button" class="chip ${state.exDraft.has(n) ? 'active' : ''}" data-ex="${esc(n)}">${esc(n)}</button>`).join('')
+    : '<span class="muted">Belum ada kategori pengeluaran.</span>';
+}
+function renderSettings() {
+  const s = state.settings;
+  $('#limitInput').value = s.monthlyLimit ? num(s.monthlyLimit) : '';
+  updateLimitPreview();
+  const names = [...new Set([...state.cats.expense.map(c => c.name), ...s.excluded])];
+  state.exDraft = new Set(names.filter(n => s.excluded.some(x => x.toLowerCase() === n.toLowerCase())));
+  renderExChips();
+}
+async function saveLimit() {
+  const M = Number($('#limitInput').value.replace(/\D/g, '')) || 0;
+  const btn = $('#btnSaveLimit');
+  btn.disabled = true; btn.textContent = 'Menyimpan…';
+  try {
+    const res = await api('saveSettings', { monthlyLimit: M, excluded: [...state.exDraft] });
+    state.settings = normSettings(res.settings);
+    saveCache();
+    toast(M > 0 ? 'Pengaturan tersimpan' : 'Pengaturan tersimpan, peringatan nonaktif');
+    renderSettings();
+  } catch (err) {
+    if (err.auth) showLock('PIN salah atau berubah, masukkan lagi');
+    else toast('Gagal menyimpan: ' + err.message, 'err');
+  } finally { btn.disabled = false; btn.textContent = 'Simpan pengaturan'; }
+}
+
 /* ---------- Navigasi ---------- */
 function render() {
   renderPeriodBars();
@@ -330,7 +402,9 @@ function go(view) {
   state.view = view;
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   $$('.nav').forEach(n => n.classList.toggle('active', n.dataset.go === view));
-  render(); window.scrollTo(0, 0);
+  render();
+  if (view === 'settings') renderSettings();
+  window.scrollTo(0, 0);
 }
 function setPeriod(p) {
   state.period = p;
@@ -385,6 +459,16 @@ function formError(msg) {
   $('#formErr').textContent = msg;
   const p = $('.sheet-panel'); p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake');
 }
+function confirmBox(title, text, okText, single) {
+  return new Promise(res => {
+    $('#cTitle').textContent = title; $('#cText').textContent = text; $('#cYes').textContent = okText;
+    $('#cTitle').classList.toggle('bad', !!single);
+    $('#cNo').classList.toggle('hidden', !!single);
+    const m = $('#confirm'); m.classList.add('open');
+    const done = v => { m.classList.remove('open'); res(v); };
+    $('#cYes').onclick = () => done(true); $('#cNo').onclick = () => done(false);
+  });
+}
 async function submitForm(e) {
   e.preventDefault();
   if (form.busy) return;
@@ -396,13 +480,14 @@ async function submitForm(e) {
   const payload = { type: form.type, amount, category: form.cat, date: $('#date').value || ymd(new Date()), note: $('#note').value.trim() };
   $('#formErr').textContent = '';
   setBusy(true);
+  let modalAlert = null;
   try {
     if (form.mode === 'add') {
       const res = await api('add', payload);
       state.tx.push(res.tx);
-      const W = form.type === 'expense' && !isExcluded(form.cat) ? warnState() : null;
-      if (W && W.alerts.length) toast(`Tersimpan. Perhatian: ${W.alerts[0].text}`, 'warn', 6500);
-      else toast(`Tersimpan: ${TYPE_LABEL[form.type]} ${rp(amount)}`);
+      const C = form.type === 'expense' && !isExcluded(form.cat) ? controlState() : null;
+      if (C && C.alert && C.alert.lvl === 'warn') toast(`Tersimpan. ${C.alert.title}: ${C.alert.text}`, 'warn', 7000);
+      else { toast(`Tersimpan: ${TYPE_LABEL[form.type]} ${rp(amount)}`); if (C && C.alert) modalAlert = C.alert; }
     } else {
       const res = await api('update', { ...payload, row: form.tx.row, sig: form.tx.sig });
       const i = state.tx.findIndex(x => x.id === form.tx.id);
@@ -415,14 +500,7 @@ async function submitForm(e) {
     if (err.auth) { closeSheet(); showLock('PIN salah atau berubah, masukkan lagi'); }
     else toast('Gagal menyimpan: ' + err.message, 'err');
   } finally { setBusy(false); }
-}
-function confirmBox(title, text, okText) {
-  return new Promise(res => {
-    $('#cTitle').textContent = title; $('#cText').textContent = text; $('#cYes').textContent = okText;
-    const m = $('#confirm'); m.classList.add('open');
-    const done = v => { m.classList.remove('open'); res(v); };
-    $('#cYes').onclick = () => done(true); $('#cNo').onclick = () => done(false);
-  });
+  if (modalAlert) confirmBox(modalAlert.title, modalAlert.text, 'Mengerti', true);
 }
 async function deleteCurrent() {
   const t = form.tx; if (!t) return;
@@ -444,7 +522,7 @@ async function refresh(strict) {
     const res = await api('bootstrap');
     state.tx = res.tx;
     state.cats = Object.assign({ income: [], expense: [], saving: [] }, res.cats);
-    state.settings = Object.assign({}, DEFAULT_SETTINGS, res.settings || {});
+    state.settings = normSettings(res.settings);
     state.ready = true;
     saveCache(); render();
   } catch (e) {
@@ -477,6 +555,7 @@ function bind() {
     if ((n = e.target.closest('[data-period]'))) return setPeriod(n.dataset.period);
     if ((n = e.target.closest('[data-go]'))) return go(n.dataset.go);
     if ((n = e.target.closest('[data-open]'))) return openSheet(null, n.dataset.open, n.dataset.cat);
+    if ((n = e.target.closest('[data-ex]'))) { const name = n.dataset.ex; if (state.exDraft.has(name)) state.exDraft.delete(name); else state.exDraft.add(name); return renderExChips(); }
     if ((n = e.target.closest('[data-id]'))) { const t = state.tx.find(x => x.id === n.dataset.id); if (t) openSheet(t); return; }
     if ((n = e.target.closest('[data-trend]'))) { state.trend = n.dataset.trend; $$('#trendSeg button').forEach(b => b.classList.toggle('active', b === n)); return renderCharts(); }
     if ((n = e.target.closest('#chips [data-cat]'))) { form.cat = n.dataset.cat; $('#formErr').textContent = ''; return renderChips(); }
@@ -492,6 +571,8 @@ function bind() {
   $('#txForm').addEventListener('submit', submitForm);
   $('#btnDelete').onclick = deleteCurrent;
   $('#amount').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = d ? num(Number(d)) : ''; });
+  $('#limitInput').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = d ? num(Number(d)) : ''; updateLimitPreview(); });
+  $('#btnSaveLimit').onclick = saveLimit;
   $('#btnRefresh').onclick = () => refresh();
   $('#btnReload').onclick = () => refresh();
   $('#btnLock').onclick = () => { localStorage.removeItem('kk_pin'); localStorage.removeItem('kk_cache'); state.pin = ''; state.tx = []; state.ready = false; showLock(); };
